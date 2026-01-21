@@ -9,6 +9,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
+from tenacity import (
+    retry,
+    stop_after_attempt,
+    wait_exponential,
+    retry_if_exception_type,
+    before_sleep_log
+)
+
 from ..utils.security import SecurityValidator
 from ..utils.system import SystemDetector
 from ..ui.progress import ProgressDisplay
@@ -123,8 +131,8 @@ class Aria2cDownloader:
         self._print_header(torrent_files)
 
         try:
-            # Run download
-            success = self._run_download(cmd, input_data, use_rich)
+            # Run download with retry logic
+            success = self._run_download_with_retry(cmd, input_data, use_rich)
 
             # Send notification
             if success:
@@ -137,7 +145,7 @@ class Aria2cDownloader:
             logger.info("Download cancelled by user")
             return False
         except Exception as e:
-            print(f"❌ Download error: {e}")
+            print(f"❌ Download error after retries: {e}")
             logger.error(f"Download error: {e}", exc_info=True)
             return False
 
@@ -172,14 +180,24 @@ class Aria2cDownloader:
         logger.debug(f"Built aria2c command: {' '.join(cmd)}")
         return cmd
 
-    def _run_download(
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type((subprocess.SubprocessError, BrokenPipeError)),
+        before_sleep=before_sleep_log(logger, logging.WARNING),
+        reraise=True
+    )
+    def _run_download_with_retry(
         self,
         cmd: List[str],
         input_data: str,
         use_rich: bool
     ) -> bool:
         """
-        Execute aria2c download process
+        Execute aria2c download process with retry logic
+
+        Retries up to 3 times with exponential backoff (2s, 4s, 8s)
+        for transient failures like network issues.
 
         Args:
             cmd: Command to execute
@@ -188,6 +206,32 @@ class Aria2cDownloader:
 
         Returns:
             True if download successful
+
+        Raises:
+            subprocess.SubprocessError: After all retries exhausted
+        """
+        return self._run_download(cmd, input_data, use_rich)
+
+    def _run_download(
+        self,
+        cmd: List[str],
+        input_data: str,
+        use_rich: bool
+    ) -> bool:
+        """
+        Execute aria2c download process (internal)
+
+        Args:
+            cmd: Command to execute
+            input_data: Input for aria2c stdin
+            use_rich: Use Rich TUI
+
+        Returns:
+            True if download successful
+
+        Raises:
+            subprocess.SubprocessError: On unrecoverable errors
+            BrokenPipeError: On process communication failures
         """
         process = subprocess.Popen(
             cmd,
@@ -204,16 +248,16 @@ class Aria2cDownloader:
             process.stdin.flush()
             process.stdin.close()
             logger.debug("Successfully sent input to aria2c")
-        except BrokenPipeError:
+        except BrokenPipeError as e:
             logger.error("aria2c rejected input (broken pipe)")
-            print("❌ aria2c process terminated unexpectedly")
+            print("❌ aria2c process terminated unexpectedly (retrying...)")
             process.kill()
-            return False
+            raise  # Let retry logic handle it
         except Exception as e:
             logger.error(f"Error writing to aria2c stdin: {e}")
             print(f"❌ Error communicating with aria2c: {e}")
             process.kill()
-            return False
+            raise subprocess.SubprocessError(f"Failed to communicate with aria2c: {e}")
 
         # Stream output
         if use_rich:
@@ -233,16 +277,18 @@ class Aria2cDownloader:
         except subprocess.TimeoutExpired:
             logger.error("aria2c process timeout")
             process.kill()
-            return False
+            raise subprocess.SubprocessError("Download timeout")
 
         # Check result
         if process.returncode == 0:
             self._print_success()
             return True
         else:
-            print(f"\n❌ aria2c exited with code {process.returncode}")
-            logger.error(f"aria2c failed with code {process.returncode}")
-            return False
+            error_msg = f"aria2c exited with code {process.returncode}"
+            print(f"\n❌ {error_msg}")
+            logger.error(error_msg)
+            # Raise exception to trigger retry for non-zero exit codes
+            raise subprocess.SubprocessError(error_msg)
 
     def _stream_output_simple(self, process: subprocess.Popen) -> None:
         """

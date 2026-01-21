@@ -28,6 +28,7 @@ setup(
     install_requires=[
         "rich>=13.0.0",
         "pyyaml>=6.0",
+        "tenacity>=8.0.0",
     ],
     extras_require={
         "dev": [

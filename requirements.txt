@@ -2,3 +2,4 @@
 rich>=13.0.0
 pyyaml>=6.0
 simple-term-menu>=1.6.0  # Interactive file browser with arrow keys
+tenacity>=8.0.0  # Retry logic with exponential backoff
