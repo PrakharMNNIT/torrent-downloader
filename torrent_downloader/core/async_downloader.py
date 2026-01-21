@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import signal
+import sys
 from pathlib import Path
 from typing import List, Optional
 
@@ -38,6 +40,9 @@ class AsyncAria2cDownloader:
         self.validator = SecurityValidator()
         self.system = SystemDetector()
         self.session_file = self.download_dir / ".aria2c_session.txt"
+        self._current_process: Optional[asyncio.subprocess.Process] = None
+        self._shutdown_requested = False
+        self._setup_signal_handlers()
 
     async def download(
         self,
@@ -163,6 +168,9 @@ class AsyncAria2cDownloader:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT
         )
+
+        # Track process for signal handlers
+        self._current_process = process
 
         # Write input asynchronously
         try:
