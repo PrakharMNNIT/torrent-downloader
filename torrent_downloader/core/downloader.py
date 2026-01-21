@@ -79,6 +79,9 @@ class Aria2cDownloader:
         self.validator = SecurityValidator()
         self.system = SystemDetector()
 
+        # Session file for resume capability
+        self.session_file = self.download_dir / ".aria2c_session.txt"
+
         self._validate_aria2c()
 
     def _validate_aria2c(self) -> None:
@@ -151,7 +154,7 @@ class Aria2cDownloader:
 
     def _build_command(self) -> List[str]:
         """
-        Build optimized aria2c command
+        Build optimized aria2c command with resume support
 
         Returns:
             List of command arguments
@@ -175,7 +178,16 @@ class Aria2cDownloader:
             "--download-result=full",
             "--console-log-level=info",
             "--show-console-readout=true",
+            # Resume capability via session files
+            f"--save-session={self.session_file}",
+            "--save-session-interval=30",  # Save every 30 seconds
         ]
+
+        # Load previous session if exists (resume downloads)
+        if self.session_file.exists():
+            logger.info(f"Found session file, will resume incomplete downloads")
+            print("🔄 Resuming from previous session...")
+            cmd.append(f"--input-file={self.session_file}")
 
         logger.debug(f"Built aria2c command: {' '.join(cmd)}")
         return cmd
@@ -325,13 +337,25 @@ class Aria2cDownloader:
         print("Progress (Ctrl+C to cancel):\n")
 
     def _print_success(self) -> None:
-        """Print success message"""
+        """Print success message and cleanup session"""
         elapsed = self.stats.elapsed_time
         print(f"\n{'='*60}")
         print("✅ All downloads completed successfully!")
         print(f"📁 Location: {self.download_dir.resolve()}")
         print(f"⏱️  Time: {self._format_duration(elapsed)}")
         print(f"{'='*60}")
+
+        # Cleanup session file on successful completion
+        self._cleanup_session_file()
+
+    def _cleanup_session_file(self) -> None:
+        """Remove session file after successful completion"""
+        try:
+            if self.session_file.exists():
+                self.session_file.unlink()
+                logger.debug(f"Cleaned up session file: {self.session_file}")
+        except Exception as e:
+            logger.warning(f"Failed to cleanup session file: {e}")
 
     def _send_completion_notification(self, file_count: int) -> None:
         """Send desktop notification on completion"""
