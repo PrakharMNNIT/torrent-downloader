@@ -1,0 +1,30 @@
+# Example configuration for Torrent Downloader CLI
+# Save as ~/.torrent_downloader.yaml
+
+# Download settings
+download:
+  directory: ~/Downloads/torrents
+  max_concurrent: 3
+
+# Aria2c optimization
+aria2c:
+  max_connections: 16
+  split: 16
+  min_split_size: 1M
+  disk_cache: 64M
+  file_allocation: falloc # Options: falloc, trunc, none
+  max_download_speed: null # e.g., "5M" for 5 MB/s limit
+  max_upload_speed: "0" # No seeding
+
+# User interface
+ui:
+  use_rich_progress: true
+  desktop_notifications: true
+  sound_effects: false
+  colorized_output: true
+
+# Security settings
+security:
+  allowed_directories:
+    - ~/Downloads
+    - /tmp/torrents
