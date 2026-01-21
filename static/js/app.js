@@ -169,7 +169,13 @@ downloadSelectedButton.addEventListener('click', () => {
   if (selectedTorrents.size === 0) return;
 
   const torrents = Array.from(selectedTorrents);
-  socket.emit('start_download', { torrents });
+  const downloadPathInput = document.getElementById('downloadPath');
+  const downloadDir = downloadPathInput ? downloadPathInput.value : '';
+
+  socket.emit('start_download', {
+    torrents,
+    downloadDir
+  });
 
   selectedTorrents.clear();
   document.querySelectorAll('.torrent-checkbox').forEach(cb => {
@@ -256,28 +262,73 @@ function updateDownload(download) {
   activeCount.textContent = `${activeDownloads} active`;
 }
 
-// Create Download HTML
+// Create Download HTML with premium cyberpunk design
 function createDownloadHTML(download) {
   const statusClass = `status-${download.status}`;
   const progress = download.progress || 0;
+  const speed = download.speed || 0;
+  const eta = download.eta || '--:--';
+  const seeders = download.seeders || 0;
+  const connections = download.connections || 0;
+
+  // Status icon based on state
+  const statusIcons = {
+    downloading: '⬇️',
+    paused: '⏸️',
+    completed: '✅',
+    failed: '❌',
+    cancelled: '🚫',
+    queued: '⏳'
+  };
+  const statusIcon = statusIcons[download.status] || '📦';
 
   return `
-    <div class="download-item" data-download-id="${download.id}">
+    <div class="download-item ${statusClass}" data-download-id="${download.id}">
       <div class="download-header">
-        <div class="download-name">${download.name}</div>
+        <div class="download-name" title="${download.name}">
+          <span class="status-icon">${statusIcon}</span>
+          ${download.name}
+        </div>
         <div class="download-status ${statusClass}">${download.status}</div>
       </div>
-      <div class="download-progress-bar">
-        <div class="download-progress-fill" style="width: ${progress}%"></div>
+
+      <div class="download-progress-container">
+        <div class="download-progress-bar">
+          <div class="download-progress-fill ${download.status === 'downloading' ? 'animated' : ''}"
+               style="width: ${progress}%">
+            <div class="progress-glow"></div>
+          </div>
+        </div>
+        <span class="progress-text">${progress.toFixed(1)}%</span>
       </div>
+
       <div class="download-stats">
-        <span>Progress: ${progress.toFixed(1)}%</span>
-        <span>Speed: ${formatSpeed(download.speed || 0)}</span>
-        <span>ETA: ${download.eta || '--:--'}</span>
+        <div class="stat-item speed">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+          <span>${formatSpeed(speed)}</span>
+        </div>
+        <div class="stat-item eta">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 6v6l4 2"/>
+          </svg>
+          <span>${eta}</span>
+        </div>
+        <div class="stat-item peers">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+          </svg>
+          <span class="peer-count">${seeders > 0 ? `${seeders} seeds` : `${connections} conn`}</span>
+        </div>
       </div>
+
       <div class="download-controls">
         ${download.status === 'downloading' ? `
-          <button class="btn-icon" onclick="pauseDownload('${download.id}')">
+          <button class="btn-control btn-pause" onclick="pauseDownload('${download.id}')" title="Pause">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <rect x="4" y="3" width="3" height="10" rx="1"/>
               <rect x="9" y="3" width="3" height="10" rx="1"/>
@@ -285,15 +336,15 @@ function createDownloadHTML(download) {
           </button>
         ` : ''}
         ${download.status === 'paused' ? `
-          <button class="btn-icon" onclick="resumeDownload('${download.id}')">
+          <button class="btn-control btn-resume" onclick="resumeDownload('${download.id}')" title="Resume">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path d="M5 3l8 5-8 5V3z"/>
             </svg>
           </button>
         ` : ''}
-        <button class="btn-icon" onclick="cancelDownload('${download.id}')">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M4 4l8 8m0-8l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <button class="btn-control btn-cancel" onclick="cancelDownload('${download.id}')" title="Cancel">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 4l8 8m0-8l-8 8"/>
           </svg>
         </button>
       </div>

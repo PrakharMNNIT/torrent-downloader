@@ -154,40 +154,88 @@ def handle_start_download(data):
         emit('downloads_started', {
             'count': len(torrent_files),
             'downloads': list(downloads.values())
-        }, broadcast=True)
+        })
+
+        download_dir = data.get('downloadDir')
 
         # Start async download in background
-        socketio.start_background_task(run_download, torrent_files)
+        socketio.start_background_task(run_download, torrent_files, download_dir)
 
     except Exception as e:
         logger.error(f"Start download error: {e}")
         emit('download_error', {'error': str(e)})
 
 
-def run_download(torrent_files: List[Path]):
+def run_download(torrent_files: List[Path], download_dir_Override: str = None):
     """Background task to run download"""
     try:
+        logger.info(f"Starting download for {len(torrent_files)} torrents")
+        print(f"\n🚀 Starting download for {len(torrent_files)} torrents...")
+
         # Create new event loop for this thread
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
 
-        download_dir = current_folder or Path.cwd() / "downloads"
+        # Determine download directory
+        if download_dir_Override:
+            # Handle user input (including ~ expansion)
+            download_dir = Path(download_dir_Override).expanduser().resolve()
+        else:
+            download_dir = current_folder or Path.cwd() / "downloads"
+
+        # Create directory if it doesn't exist
+        download_dir.mkdir(parents=True, exist_ok=True)
+
+        logger.info(f"[DEBUG] Download directory: {download_dir}")
+        logger.info(f"[DEBUG] Torrent files: {[str(t) for t in torrent_files]}")
+        print(f"📁 Download directory: {download_dir}")
+
         downloader = AsyncAria2cDownloader(
             download_dir=str(download_dir),
-            config=config
+            config=config,
+            setup_signals=False  # Disable signal handlers in background thread
         )
+
+        # Progress callback for real-time WebSocket updates
+        def on_progress(data: dict):
+            """Emit progress updates via WebSocket"""
+            # Update all active downloads with the progress data
+            for torrent in torrent_files:
+                download_id = str(torrent.name)
+                if download_id in downloads:
+                    # Merge partial updates
+                    if 'progress' in data:
+                        downloads[download_id]['progress'] = data['progress']
+                    if 'speed' in data:
+                        downloads[download_id]['speed'] = data['speed']
+                    if 'eta' in data:
+                        downloads[download_id]['eta'] = data['eta']
+                    if 'seeders' in data:
+                        downloads[download_id]['seeders'] = data.get('seeders', 0)
+                    if 'connections' in data:
+                        downloads[download_id]['connections'] = data.get('connections', 0)
+                    if 'status' in data:
+                        downloads[download_id]['status'] = data['status']
+
+                    # Emit update to all clients
+                    socketio.emit('download_update', downloads[download_id])
+                    logger.debug(f"[WS] Emitted progress for {download_id}: {data.get('progress', '?')}%")
 
         # Update status
         for torrent in torrent_files:
             download_id = str(torrent.name)
             if download_id in downloads:
                 downloads[download_id]['status'] = 'downloading'
-                socketio.emit('download_update', downloads[download_id], broadcast=True)
+                socketio.emit('download_update', downloads[download_id])
 
-        # Run download
+        logger.info("[DEBUG] Calling downloader.download()...")
+        # Run download with progress callback
         success = loop.run_until_complete(
-            downloader.download(torrent_files, use_rich=False)
+            downloader.download(torrent_files, use_rich=False, progress_callback=on_progress)
         )
+
+        logger.info(f"[DEBUG] Download completed with success={success}")
+        print(f"✅ Download completed: success={success}")
 
         # Update final status
         status = 'completed' if success else 'failed'
@@ -196,13 +244,18 @@ def run_download(torrent_files: List[Path]):
             if download_id in downloads:
                 downloads[download_id]['status'] = status
                 downloads[download_id]['progress'] = 100 if success else downloads[download_id].get('progress', 0)
-                socketio.emit('download_update', downloads[download_id], broadcast=True)
+                socketio.emit('download_update', downloads[download_id])
 
-        socketio.emit('downloads_complete', {'success': success}, broadcast=True)
+        socketio.emit('downloads_complete', {'success': success})
 
     except Exception as e:
-        logger.error(f"Download error: {e}")
-        socketio.emit('download_error', {'error': str(e)}, broadcast=True)
+        error_msg = f"Download error: {type(e).__name__}: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        print(f"❌ {error_msg}")
+        import traceback
+        traceback.print_exc()
+
+        socketio.emit('download_error', {'error': str(e)})
     finally:
         loop.close()
 
@@ -213,7 +266,7 @@ def handle_pause_download(data):
     download_id = data.get('id')
     if download_id in downloads:
         downloads[download_id]['status'] = 'paused'
-        emit('download_update', downloads[download_id], broadcast=True)
+        emit('download_update', downloads[download_id])
 
 
 @socketio.on('resume_download')
@@ -222,7 +275,7 @@ def handle_resume_download(data):
     download_id = data.get('id')
     if download_id in downloads:
         downloads[download_id]['status'] = 'downloading'
-        emit('download_update', downloads[download_id], broadcast=True)
+        emit('download_update', downloads[download_id])
 
 
 @socketio.on('cancel_download')
@@ -231,7 +284,7 @@ def handle_cancel_download(data):
     download_id = data.get('id')
     if download_id in downloads:
         downloads[download_id]['status'] = 'cancelled'
-        emit('download_update', downloads[download_id], broadcast=True)
+        emit('download_update', downloads[download_id])
 
 
 if __name__ == '__main__':
