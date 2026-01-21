@@ -44,6 +44,30 @@ class AsyncAria2cDownloader:
         self._shutdown_requested = False
         self._setup_signal_handlers()
 
+    def _setup_signal_handlers(self) -> None:
+        """Setup graceful shutdown handlers for SIGINT and SIGTERM"""
+        def signal_handler(signum, frame):
+            """Handle shutdown signals"""
+            signal_name = "SIGINT" if signum == signal.SIGINT else "SIGTERM"
+            logger.info(f"Received {signal_name}, initiating graceful shutdown...")
+            print(f"\n⚠️  {signal_name} received - shutting down gracefully...")
+            self._shutdown_requested = True
+
+            # Terminate aria2c if running
+            if self._current_process and self._current_process.returncode is None:
+                try:
+                    self._current_process.terminate()
+                    logger.info("Terminated aria2c process")
+                except Exception as e:
+                    logger.error(f"Error terminating process: {e}")
+
+            # Exit with appropriate code
+            sys.exit(128 + signum)
+
+        signal.signal(signal.SIGINT, signal_handler)
+        signal.signal(signal.SIGTERM, signal_handler)
+        logger.debug("Signal handlers registered for SIGINT and SIGTERM")
+
     async def download(
         self,
         torrent_files: List[Path],
@@ -198,6 +222,15 @@ class AsyncAria2cDownloader:
 
         # Wait for completion
         returncode = await process.wait()
+
+        # Clear process reference
+        self._current_process = None
+
+        # Check if shutdown was requested
+        if self._shutdown_requested:
+            logger.info("Shutdown completed gracefully")
+            print("✅ Download state saved, shutdown complete")
+            return False
 
         # Check result
         if returncode == 0:
