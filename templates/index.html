@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Torrent Downloader</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="logo">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <path d="M16 4L4 10V22L16 28L28 22V10L16 4Z" stroke="var(--primary)" stroke-width="2" fill="none"/>
+                        <circle cx="16" cy="16" r="4" fill="var(--primary)"/>
+                    </svg>
+                    <h1>Torrent<span>Downloader</span></h1>
+                </div>
+                <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                    <svg class="sun-icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <circle cx="10" cy="10" r="3"/>
+                        <path d="M10 0v3m0 14v3M20 10h-3M3 10H0m15.66-5.66l-2.12 2.12M6.46 13.54l-2.12 2.12m11.32 0l-2.12-2.12M6.46 6.46L4.34 4.34"/>
+                    </svg>
+                    <svg class="moon-icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Folder Selection -->
+            <section class="folder-section card">
+                <div class="section-header">
+                    <h2>Select Folder</h2>
+                    <p class="section-desc">Choose a directory containing .torrent files</p>
+                </div>
+                <div class="folder-input-group">
+                    <input
+                        type="text"
+                        id="folderPath"
+                        class="folder-input"
+                        placeholder="/path/to/torrents or drag & drop folder"
+                        value="."
+                    >
+                    <button id="scanButton" class="btn btn-primary">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor">
+                            <path d="M17 17l-5-5m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        Scan
+                    </button>
+                </div>
+                <div id="folderStatus" class="folder-status"></div>
+            </section>
+
+            <!-- Torrents List -->
+            <section class="torrents-section card">
+                <div class="section-header">
+                    <h2>Available Torrents</h2>
+                    <div id="torrentCount" class="count-badge">0 files</div>
+                </div>
+                <div id="torrentsList" class="torrents-list empty-state">
+                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="var(--muted-foreground)">
+                        <path d="M32 8L8 20V44L32 56L56 44V20L32 8Z" stroke-width="2"/>
+                        <path d="M32 32m-8 0a8 8 0 108 8" stroke-width="2" stroke-dasharray="4 4"/>
+                    </svg>
+                    <p>No torrents found. Scan a folder to begin.</p>
+                </div>
+                <div class="selection-actions" id="selectionActions" style="display: none;">
+                    <button id="downloadSelectedButton" class="btn btn-primary">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor">
+                            <path d="M3 12v3a2 2 0 002 2h8a2 2 0 002-2v-3m-5-7v10m-4-4l4 4 4-4" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        Download Selected (<span id="selectedCount">0</span>)
+                    </button>
+                </div>
+            </section>
+
+            <!-- Active Downloads -->
+            <section class="downloads-section card">
+                <div class="section-header">
+                    <h2>Active Downloads</h2>
+                    <div id="activeCount" class="count-badge">0 active</div>
+                </div>
+                <div id="downloadsList" class="downloads-list empty-state">
+                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="var(--muted-foreground)">
+                        <circle cx="32" cy="32" r="20" stroke-width="2"/>
+                        <path d="M32 22v20m-10-10h20" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <p>No active downloads</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Status Bar -->
+        <footer class="status-bar">
+            <div class="status-item">
+                <div class="status-indicator" id="wsStatus"></div>
+                <span id="connectionStatus">Connecting...</span>
+            </div>
+            <div class="status-item">
+                <span id="globalStats">Ready</span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
