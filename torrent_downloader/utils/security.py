@@ -31,6 +31,27 @@ class SecurityValidator:
         """
         return shlex.quote(str(path.resolve()))
 
+    @staticmethod
+    def _is_relative_to(path: Path, parent: Path) -> bool:
+        """
+        Python 3.8-compatible check if path is relative to parent
+
+        Path.is_relative_to() was added in Python 3.9, this provides
+        backward compatibility for Python 3.8.
+
+        Args:
+            path: Path to check
+            parent: Potential parent path
+
+        Returns:
+            True if path is relative to parent, False otherwise
+        """
+        try:
+            path.relative_to(parent)
+            return True
+        except ValueError:
+            return False
+
     @classmethod
     def validate_directory(cls, path: Path) -> None:
         """
@@ -48,9 +69,9 @@ class SecurityValidator:
         """
         resolved = path.resolve()
 
-        # Check if path is within any allowed root
+        # Check if path is within any allowed root (Python 3.8 compatible)
         if not any(
-            resolved.is_relative_to(root)
+            cls._is_relative_to(resolved, root)
             for root in cls.ALLOWED_ROOTS
         ):
             raise PermissionError(
