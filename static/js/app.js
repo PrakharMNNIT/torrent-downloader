@@ -58,8 +58,9 @@ filePicker.addEventListener('change', (e) => {
       }));
 
       // Update UI
-      selectedTorrents = torrentItems;
-      renderTorrents(torrentItems);
+      selectedTorrents = new Set(); // Reset to Set for consistency
+      displayTorrents(torrentItems);
+
 
       folderStatus.innerHTML = `<span class="status-success">✓ Selected ${torrentFiles.length} torrent file(s)</span>`;
 
