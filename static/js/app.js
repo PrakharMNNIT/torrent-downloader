@@ -10,7 +10,7 @@ let currentFolder = '.';
 // DOM Elements
 const themeToggle = document.getElementById('themeToggle');
 const folderPath = document.getElementById('folderPath');
-const folderPicker = document.getElementById('folderPicker');
+const filePicker = document.getElementById('filePicker');
 const browseButton = document.getElementById('browseButton');
 const scanButton = document.getElementById('scanButton');
 const folderStatus = document.getElementById('folderStatus');
@@ -36,26 +36,37 @@ themeToggle.addEventListener('click', () => {
   localStorage.setItem('theme', isDark ? 'dark' : 'light');
 });
 
-// Folder Picker
+// File Picker for .torrent files
 browseButton.addEventListener('click', () => {
-  folderPicker.click();
+  filePicker.click();
 });
 
-folderPicker.addEventListener('change', (e) => {
-  const files = e.target.files;
+filePicker.addEventListener('change', (e) => {
+  const files = Array.from(e.target.files);
   if (files.length > 0) {
-    // Get the directory path from the first file
-    const firstFile = files[0];
-    const fullPath = firstFile.webkitRelativePath || firstFile.name;
-    // Extract directory path (remove filename)
-    const dirPath = fullPath.substring(0, fullPath.lastIndexOf('/'));
+    // Convert FileList to paths and add to selection
+    const torrentFiles = files.filter(f => f.name.endsWith('.torrent'));
 
-    // Try to get absolute path (browser security limits this)
-    // We'll use the relative path and let the backend resolve it
-    folderPath.value = dirPath || '.';
+    if (torrentFiles.length > 0) {
+      // Add selected files to torrents list directly
+      const torrentItems = torrentFiles.map(file => ({
+        id: file.name,
+        name: file.name,
+        path: file.name, // Browser can't give us real path
+        size: file.size,
+        fileObject: file
+      }));
 
-    console.log(`Selected folder: ${dirPath}`);
-    console.log(`Files found: ${files.length}`);
+      // Update UI
+      selectedTorrents = torrentItems;
+      renderTorrents(torrentItems);
+
+      folderStatus.innerHTML = `<span class="status-success">✓ Selected ${torrentFiles.length} torrent file(s)</span>`;
+
+      console.log(`Selected ${torrentFiles.length} .torrent files`);
+    } else {
+      folderStatus.innerHTML = '<span class="status-error">✗ No .torrent files selected</span>';
+    }
   }
 });
 

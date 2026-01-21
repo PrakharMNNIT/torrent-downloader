@@ -52,6 +52,26 @@ def scan_folder():
     data = request.json
     folder_path = data.get('folder_path', '.')
 
+    # Expand common shortcuts
+    folder_path = folder_path.strip()
+
+    # Expand ~ to home directory
+    if folder_path.startswith('~'):
+        folder_path = str(Path.home() / folder_path[2:] if len(folder_path) > 1 else Path.home())
+
+    # Handle common folder shortcuts
+    shortcuts = {
+        'Downloads': Path.home() / 'Downloads',
+        'Documents': Path.home() / 'Documents',
+        'Desktop': Path.home() / 'Desktop',
+        'Music': Path.home() / 'Music',
+        'Videos': Path.home() / 'Videos',
+        'Pictures': Path.home() / 'Pictures',
+    }
+
+    if folder_path in shortcuts:
+        folder_path = str(shortcuts[folder_path])
+
     try:
         current_folder = Path(folder_path).resolve()
         validator = SecurityValidator()
