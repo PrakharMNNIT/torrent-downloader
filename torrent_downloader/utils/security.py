@@ -1,24 +1,10 @@
-"""Security validation and sanitization utilities"""
+"""Security utilities for path validation and sanitization"""
 
+import os
 import shlex
 from pathlib import Path
 from typing import List
 
-
-class SecurityValidator:
-    """Path validation and sanitization for security"""
-
-    # Allowed base directories for torrent operations
-    ALLOWED_ROOTS = [
-        Path.home(),
-        Path.cwd(),
-        Path("/tmp"),
-    ]
-
-    @staticmethod
-    def sanitize_path(path: Path) -> str:
-        """
-        Sanitize file path to prevent command injection
 
         Uses shlex.quote() to escape shell metacharacters that could
         be exploited for command injection attacks.

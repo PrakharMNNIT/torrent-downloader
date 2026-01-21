@@ -10,6 +10,8 @@ let currentFolder = '.';
 // DOM Elements
 const themeToggle = document.getElementById('themeToggle');
 const folderPath = document.getElementById('folderPath');
+const folderPicker = document.getElementById('folderPicker');
+const browseButton = document.getElementById('browseButton');
 const scanButton = document.getElementById('scanButton');
 const folderStatus = document.getElementById('folderStatus');
 const torrentsList = document.getElementById('torrentsList');
@@ -32,6 +34,29 @@ const initTheme = () => {
 themeToggle.addEventListener('click', () => {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('theme', isDark ? 'dark' : 'light');
+});
+
+// Folder Picker
+browseButton.addEventListener('click', () => {
+  folderPicker.click();
+});
+
+folderPicker.addEventListener('change', (e) => {
+  const files = e.target.files;
+  if (files.length > 0) {
+    // Get the directory path from the first file
+    const firstFile = files[0];
+    const fullPath = firstFile.webkitRelativePath || firstFile.name;
+    // Extract directory path (remove filename)
+    const dirPath = fullPath.substring(0, fullPath.lastIndexOf('/'));
+
+    // Try to get absolute path (browser security limits this)
+    // We'll use the relative path and let the backend resolve it
+    folderPath.value = dirPath || '.';
+
+    console.log(`Selected folder: ${dirPath}`);
+    console.log(`Files found: ${files.length}`);
+  }
 });
 
 // Scan Folder

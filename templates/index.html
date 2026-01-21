@@ -47,9 +47,22 @@
                         type="text"
                         id="folderPath"
                         class="folder-input"
-                        placeholder="/path/to/torrents or drag & drop folder"
+                        placeholder="/path/to/torrents or use folder picker"
                         value="."
                     >
+                    <input
+                        type="file"
+                        id="folderPicker"
+                        webkitdirectory
+                        directory
+                        style="display: none;"
+                    >
+                    <button id="browseButton" class="btn btn-secondary">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M2 6a2 2 0 012-2h3l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/>
+                        </svg>
+                        Browse
+                    </button>
                     <button id="scanButton" class="btn btn-primary">
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor">
                             <path d="M17 17l-5-5m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round"/>
