@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Torrent Downloader CLI - Main entry point
-Production-grade torrent download manager with Rich TUI
+Torrent Downloader CLI - Main entry point (Async Version)
+Production-grade torrent download manager with Rich TUI and async I/O
 """
 
 import sys
+import asyncio
 import logging
 from pathlib import Path
 
-from torrent_downloader.core.downloader import Aria2cDownloader
+from torrent_downloader.core.async_downloader import AsyncAria2cDownloader
 from torrent_downloader.core.scanner import TorrentScanner
 from torrent_downloader.core.parser import SelectionParser
 from torrent_downloader.config.settings import Config
@@ -35,8 +36,8 @@ def setup_logging(verbose: bool = False) -> None:
     )
 
 
-def main():
-    """Main entry point"""
+async def async_main():
+    """Async main entry point"""
     # Setup logging
     setup_logging(verbose="--verbose" in sys.argv or "-v" in sys.argv)
     logger = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def main():
         system = SystemDetector()
 
         # Check aria2c availability
-        downloader = Aria2cDownloader(config=config)
+        downloader = AsyncAria2cDownloader(config=config)
 
         # Find torrents
         print(Colors.cyan("🔍 Scanning for .torrent files...", bold=True))
@@ -101,11 +102,11 @@ def main():
                 print(Colors.yellow("👋 Download cancelled"))
                 return 0
 
-            # Start download
-            logger.info(f"Starting download of {len(selected)} files")
+            # Start async download
+            logger.info(f"Starting async download of {len(selected)} files")
             use_rich = config.ui.use_rich_progress
 
-            success = downloader.download(selected, use_rich=use_rich)
+            success = await downloader.download(selected, use_rich=use_rich)
 
             return 0 if success else 1
 
@@ -134,6 +135,11 @@ def main():
         print(Colors.red(f"❌ Unexpected error: {e}", bold=True))
         logger.exception("Unexpected error")
         return 1
+
+
+def main():
+    """Main entry point (sync wrapper for async)"""
+    return asyncio.run(async_main())
 
 
 if __name__ == "__main__":
